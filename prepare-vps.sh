@@ -7,8 +7,8 @@
 # Idempotent — safe to re-run.
 #
 # Usage:
-#   sudo bash <(curl -fsSL https://raw.githubusercontent.com/vmpartner/prepare-vps/master/prepare-vps.sh)
-#   curl -fsSL <url> | sudo bash -s -- --all
+#   curl -fsSL https://raw.githubusercontent.com/vmpartner/prepare-vps/main/prepare-vps.sh | sudo bash
+#   curl -fsSL <url> | sudo bash -s -- --all   # non-interactive
 #
 set -euo pipefail
 
@@ -221,7 +221,9 @@ step_migrate() {
 
 selected() { grep -qx "$1" <<<"$SELECTED"; }
 
-input() { whiptail --inputbox "$1" 10 60 "$2" 3>&1 1>&2 2>&3; }
+# whiptail reads the keyboard from /dev/tty directly —
+# with `curl | bash` stdin is the script itself, not the terminal
+input() { whiptail --inputbox "$1" 10 60 "$2" </dev/tty 3>&1 1>&2 2>&3; }
 
 wizard() {
   command -v whiptail &>/dev/null || apt-get install -y whiptail
@@ -234,7 +236,7 @@ wizard() {
 
   SELECTED=$(whiptail --title "prepare-vps" --separate-output --checklist \
     "Select steps (space = toggle, enter = run)" 22 78 "${#STEPS[@]}" \
-    "${args[@]}" 3>&1 1>&2 2>&3) || { echo "Cancelled."; exit 1; }
+    "${args[@]}" </dev/tty 3>&1 1>&2 2>&3) || { echo "Cancelled."; exit 1; }
 
   if selected time; then
     TIMEZONE=$(input "Timezone" "$TIMEZONE")
@@ -244,7 +246,7 @@ wizard() {
     SWAP_SIZE_MB=$(input "Swap size, MB" "$SWAP_SIZE_MB")
   fi
   if selected sysctl; then
-    if whiptail --defaultno --yesno "Enable vm.overcommit_memory=1?\n(needed for Redis and similar)" 10 60; then
+    if whiptail --defaultno --yesno "Enable vm.overcommit_memory=1?\n(needed for Redis and similar)" 10 60 </dev/tty; then
       ENABLE_OVERCOMMIT="1"
     fi
   fi
@@ -265,12 +267,11 @@ main() {
       [[ "$def" == "on" ]] && echo "$id"
     done; true)
   else
-    # curl | bash leaves stdin on the pipe — reattach to the terminal
-    [[ -t 0 ]] || exec </dev/tty 2>/dev/null || {
+    if ! ( : </dev/tty ) 2>/dev/null; then
       echo "No TTY for the wizard. Run non-interactively:" >&2
       echo "  curl -fsSL <url> | sudo bash -s -- --all" >&2
       exit 1
-    }
+    fi
     wizard
   fi
 

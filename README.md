@@ -10,7 +10,7 @@ Idempotent — safe to re-run at any time.
 Interactive wizard (pick steps with checkboxes, enter your values):
 
 ```bash
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/vmpartner/prepare-vps/main/prepare-vps.sh)
+curl -fsSL https://raw.githubusercontent.com/vmpartner/prepare-vps/main/prepare-vps.sh | sudo bash
 ```
 
 Non-interactive — run everything with defaults:
